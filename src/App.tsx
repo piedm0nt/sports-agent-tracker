@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { chains, seasonsInData, type Chain, type FeeKind, type Outcome, type Season } from "./data/chains";
+import { chains, seasonsInData, type Chain, type FeeKind, type Opening, type Outcome, type Season } from "./data/chains";
 import { ESTIMATE_RATE, estimateFee, formatDate, formatMoney } from "./format";
 
 type SeasonFilter = Season | "all";
 type OutcomeFilter = Outcome | "all";
+type AgentFilter = "all" | "unknown" | (string & {});
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
   "new-hire": "New hire",
@@ -34,9 +35,14 @@ function feeText(chain: Chain): string {
   return FEE_WORD[chain.feeKind];
 }
 
+const agentNames = [...new Set(chains.flatMap((chain) => (chain.agent ? [chain.agent] : [])))].sort((a, b) =>
+  a.localeCompare(b),
+);
+
 export function App() {
   const [season, setSeason] = useState<SeasonFilter>("all");
   const [outcome, setOutcome] = useState<OutcomeFilter>("all");
+  const [agent, setAgent] = useState<AgentFilter>("all");
   const [query, setQuery] = useState("");
   const [openIds, setOpenIds] = useState<string[]>([]);
 
@@ -55,12 +61,14 @@ export function App() {
     return chains.filter((chain) => {
       if (season !== "all" && chain.season !== season) return false;
       if (outcome !== "all" && chain.outcome !== outcome) return false;
+      if (agent === "unknown" && chain.agent != null) return false;
+      if (agent !== "all" && agent !== "unknown" && chain.agent !== agent) return false;
       if (needle && !chain.search.includes(needle)) return false;
       return true;
     });
-  }, [season, outcome, query]);
+  }, [season, outcome, agent, query]);
 
-  const filtersActive = season !== "all" || outcome !== "all" || query.trim() !== "";
+  const filtersActive = season !== "all" || outcome !== "all" || agent !== "all" || query.trim() !== "";
 
   function toggle(id: string) {
     setOpenIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
@@ -69,6 +77,7 @@ export function App() {
   function reset() {
     setSeason("all");
     setOutcome("all");
+    setAgent("all");
     setQuery("");
   }
 
@@ -76,7 +85,7 @@ export function App() {
     <div className="page">
       <header className="mast">
         <p className="kicker">Public record · FBS head coaches and coordinators</p>
-        <h1>coach-poach</h1>
+        <h1>Coach Poach Tracker</h1>
         <p className="dek">
           Coaching rumors, and the contract that followed. Cycles after the 2023, 2024, and 2025 seasons.
           A sample of sourced chains, not every job.
@@ -127,6 +136,18 @@ export function App() {
             <option value="no-deal">No deal</option>
           </select>
         </label>
+        <label>
+          Agent
+          <select value={agent} onChange={(event) => setAgent(event.target.value)} data-testid="agent">
+            <option value="all">All agents</option>
+            {agentNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
         <label className="search-label">
           School or coach
           <input
@@ -154,8 +175,8 @@ export function App() {
         <div className="empty" data-testid="empty">
           <h2>No chains match</h2>
           <p>
-            No row has this season, outcome, and name. Unknown fees and no-deal rows stay in the list when they fit
-            the filters. Clear the filters to see the full set.
+            No row has this season, outcome, agent, and name. Unknown agents, unknown fees, and no-deal rows stay in
+            the list when they fit the filters. Clear the filters to see the full set.
           </p>
           <button type="button" onClick={reset}>
             Show all chains
@@ -165,6 +186,7 @@ export function App() {
         <div className="sheet">
           <div className="cols head" aria-hidden="true">
             <span>Coach and job</span>
+            <span>Opening</span>
             <span>Season</span>
             <span>Outcome</span>
             <span>Pay</span>
@@ -194,6 +216,10 @@ export function App() {
                         <span aria-hidden="true"> · </span>
                         {formatDate(chain.date)}
                       </span>
+                    </span>
+                    <span className="cell opening-cell" data-testid="opening">
+                      <span className="k">Opening</span>
+                      <OpeningLine openings={chain.openings} />
                     </span>
                     <span className="cell">
                       <span className="k">Season</span>
@@ -275,6 +301,9 @@ function Detail({ chain, id }: { chain: Chain; id: string }) {
         <p>{chain.feeDetail}</p>
       </div>
       <div className="facts">
+        <Fact title="Opening">
+          <OpeningLine openings={chain.openings} />
+        </Fact>
         <Fact title="Rumor">{chain.rumor}</Fact>
         <Fact title="Outcome">{chain.outcomeDetail}</Fact>
         <Fact title="Coach pay">{chain.payDetail}</Fact>
@@ -298,6 +327,23 @@ function Detail({ chain, id }: { chain: Chain; id: string }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+function OpeningLine({ openings }: { openings: Opening[] }) {
+  if (openings.length === 0) {
+    return <span className="muted-value">No opening is known</span>;
+  }
+  return (
+    <span className="opening-list">
+      {openings.map((opening) => (
+        <span key={`${opening.school}-${opening.role}`}>
+          {opening.school}
+          <span aria-hidden="true"> · </span>
+          {opening.role}
+        </span>
+      ))}
+    </span>
   );
 }
 

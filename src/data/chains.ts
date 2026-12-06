@@ -16,6 +16,12 @@ export type Source = {
   url: string;
 };
 
+/** School and role that were open. Not the coach's later contract when those differ. */
+export type Opening = {
+  school: string;
+  role: string;
+};
+
 export type Chain = {
   id: string;
   season: Season;
@@ -39,10 +45,15 @@ export type Chain = {
   reportedAmount?: number;
   feeDetail: string;
   sources: Source[];
+  /**
+   * Vacancy that started the rumor, or the open job the new contract filled.
+   * Empty only when the row's sources do not name an opening.
+   */
+  openings: Opening[];
   search: string;
 };
 
-type ChainInput = Omit<Chain, "search">;
+type ChainInput = Omit<Chain, "search" | "openings">;
 
 const rows: ChainInput[] = [
   {
@@ -791,16 +802,70 @@ const rows: ChainInput[] = [
   },
 ];
 
+/**
+ * Openings named in each row's rumor. A new hire or a no-deal uses the job
+ * that row is about. An extension uses the other school's vacancy, because
+ * the coach's own seat was not open. Several schools are listed only when
+ * the rumor names more than one. An empty list means no opening is known.
+ */
+const openingsById: Record<string, Opening[]> = {
+  "deboer-alabama-2024": [{ school: "Alabama", role: "Head coach" }],
+  "norvell-fsu-2024": [{ school: "Alabama", role: "Head coach" }],
+  "sarkisian-texas-2024": [{ school: "Alabama", role: "Head coach" }],
+  "lanning-alabama-2024": [{ school: "Alabama", role: "Head coach" }],
+  "elko-tamu-2023": [{ school: "Texas A&M", role: "Head coach" }],
+  "smith-msu-2023": [{ school: "Michigan State", role: "Head coach" }],
+  "moore-michigan-2024": [{ school: "Michigan", role: "Head coach" }],
+  "fisch-washington-2024": [{ school: "Washington", role: "Head coach" }],
+  "cignetti-indiana-2023": [{ school: "Indiana", role: "Head coach" }],
+  "belichick-unc-2024": [{ school: "North Carolina", role: "Head coach" }],
+  "kiffin-lsu-2025": [{ school: "LSU", role: "Head coach" }],
+  "kiffin-florida-2025": [{ school: "Florida", role: "Head coach" }],
+  "sumrall-florida-2025": [{ school: "Florida", role: "Head coach" }],
+  "campbell-penn-state-2025": [{ school: "Penn State", role: "Head coach" }],
+  "cignetti-indiana-2025": [{ school: "Penn State", role: "Head coach" }],
+  "drinkwitz-missouri-2025": [
+    { school: "LSU", role: "Head coach" },
+    { school: "Florida", role: "Head coach" },
+    { school: "Penn State", role: "Head coach" },
+  ],
+  "golding-ole-miss-2025": [{ school: "Ole Miss", role: "Head coach" }],
+  "fisch-ucla-2025": [{ school: "UCLA", role: "Head coach" }],
+  "fisch-florida-2025": [{ school: "Florida", role: "Head coach" }],
+};
+
 function build(row: ChainInput): Chain {
-  const search = [row.coach, row.school, row.cameFrom ?? "", row.agent ?? "", ...row.aliases]
+  if (!(row.id in openingsById)) {
+    throw new Error(`No opening record on ${row.id}`);
+  }
+  const openings = openingsById[row.id];
+  for (const opening of openings) {
+    if (opening.school.trim() === "" || opening.role.trim() === "") {
+      throw new Error(`Blank opening on ${row.id}`);
+    }
+  }
+  const search = [
+    row.coach,
+    row.school,
+    row.cameFrom ?? "",
+    row.agent ?? "",
+    ...row.aliases,
+    ...openings.flatMap((opening) => [opening.school, opening.role]),
+  ]
     .join(" ")
     .toLowerCase();
-  return { ...row, search };
+  return { ...row, openings, search };
 }
 
 export const chains: Chain[] = rows.map(build);
 
 const seasons = new Set<Season>(["2023-24", "2024-25", "2025-26"]);
+
+for (const id of Object.keys(openingsById)) {
+  if (!chains.some((chain) => chain.id === id)) {
+    throw new Error(`Opening record for an unknown row: ${id}`);
+  }
+}
 
 for (const chain of chains) {
   if (!seasons.has(chain.season)) {
