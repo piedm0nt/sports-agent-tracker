@@ -36,6 +36,11 @@ export type Chain = {
   outcomeDetail: string;
   payLabel: string;
   payDetail: string;
+  /**
+   * Contract pay total already stated for this row.
+   * Null when the row has no new contract, or only a rate with no published total.
+   */
+  payAmount: number | null;
   guaranteeAmount: number | null;
   guaranteeDetail: string;
   agent: string | null;
@@ -53,7 +58,7 @@ export type Chain = {
   search: string;
 };
 
-type ChainInput = Omit<Chain, "search" | "openings">;
+type ChainInput = Omit<Chain, "search" | "openings" | "payAmount">;
 
 const rows: ChainInput[] = [
   {
@@ -834,11 +839,41 @@ const openingsById: Record<string, Opening[]> = {
   "fisch-florida-2025": [{ school: "Florida", role: "Head coach" }],
 };
 
+/**
+ * Contract totals already written on the row. A yearly rate or an average is
+ * not a total, so those rows stay null even when the pay label shows a number.
+ */
+const payAmountById: Record<string, number | null> = {
+  "deboer-alabama-2024": 87_000_000,
+  "norvell-fsu-2024": 84_200_000,
+  "sarkisian-texas-2024": 74_200_000,
+  "lanning-alabama-2024": null,
+  "elko-tamu-2023": 42_000_000,
+  "smith-msu-2023": 52_850_000,
+  "moore-michigan-2024": 28_622_220.88,
+  "fisch-washington-2024": 54_075_000,
+  "cignetti-indiana-2023": 25_500_000,
+  "belichick-unc-2024": 50_000_000,
+  "kiffin-lsu-2025": 91_000_000,
+  "kiffin-florida-2025": null,
+  "sumrall-florida-2025": 44_700_000,
+  "campbell-penn-state-2025": 70_500_000,
+  "cignetti-indiana-2025": 93_250_000,
+  "drinkwitz-missouri-2025": null,
+  "golding-ole-miss-2025": 35_000_000,
+  "fisch-ucla-2025": null,
+  "fisch-florida-2025": null,
+};
+
 function build(row: ChainInput): Chain {
   if (!(row.id in openingsById)) {
     throw new Error(`No opening record on ${row.id}`);
   }
+  if (!(row.id in payAmountById)) {
+    throw new Error(`No pay total record on ${row.id}`);
+  }
   const openings = openingsById[row.id];
+  const payAmount = payAmountById[row.id];
   for (const opening of openings) {
     if (opening.school.trim() === "" || opening.role.trim() === "") {
       throw new Error(`Blank opening on ${row.id}`);
@@ -854,7 +889,7 @@ function build(row: ChainInput): Chain {
   ]
     .join(" ")
     .toLowerCase();
-  return { ...row, openings, search };
+  return { ...row, openings, payAmount, search };
 }
 
 export const chains: Chain[] = rows.map(build);
@@ -890,6 +925,15 @@ for (const chain of chains) {
   }
   if (chain.feeKind === "none" && chain.guaranteeAmount != null) {
     throw new Error(`No-deal row should not carry new guaranteed money: ${chain.id}`);
+  }
+  if (chain.payLabel === "No new contract" && chain.payAmount != null) {
+    throw new Error(`No-contract row cannot carry a pay total: ${chain.id}`);
+  }
+  if (chain.payAmount != null && !(chain.payAmount > 0)) {
+    throw new Error(`Pay total must be a positive figure: ${chain.id}`);
+  }
+  if (!(chain.id in payAmountById)) {
+    throw new Error(`Missing pay total record: ${chain.id}`);
   }
 }
 

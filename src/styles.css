@@ -337,6 +337,62 @@ input[type="search"] { width: 100%; }
 
 .empty p { margin: 0 0 14px; max-width: 38rem; }
 
+.totals {
+  margin-top: 28px;
+  padding: 16px;
+  background: var(--paper-2);
+  border: 1px solid var(--ink);
+}
+
+.totals h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 560;
+}
+
+.totals > p {
+  margin: 8px 0 14px;
+  max-width: 42rem;
+}
+
+.total-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.total-item {
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+.total-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.total-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.total-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
 .colophon {
   margin-top: 28px;
   color: var(--muted);

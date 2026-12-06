@@ -256,6 +256,8 @@ export function App() {
         </div>
       )}
 
+      <Totals shown={shown} />
+
       <footer className="colophon">
         <p>
           Figures on a row follow that row’s sources. USA TODAY’s public coach-pay database is the usual cross-check
@@ -266,6 +268,78 @@ export function App() {
         </p>
       </footer>
     </div>
+  );
+}
+
+function onRows(count: number, total: number): string {
+  if (count === total && total === 1) return "On the 1 row";
+  if (count === total) return `On all ${total} rows`;
+  return `On ${count} of ${total} rows`;
+}
+
+function Totals({ shown }: { shown: Chain[] }) {
+  let paySum = 0;
+  let payCount = 0;
+  let reportedSum = 0;
+  let reportedCount = 0;
+  let estimatedSum = 0;
+  let estimatedCount = 0;
+
+  for (const chain of shown) {
+    if (chain.payAmount != null) {
+      paySum += chain.payAmount;
+      payCount += 1;
+    }
+    const amount = feeAmount(chain);
+    if (amount == null) continue;
+    if (chain.feeKind === "reported") {
+      reportedSum += amount;
+      reportedCount += 1;
+    } else if (chain.feeKind === "estimate") {
+      estimatedSum += amount;
+      estimatedCount += 1;
+    }
+  }
+
+  return (
+    <section className="totals" aria-label="Totals for the rows shown" data-testid="totals">
+      <h2>Totals</h2>
+      <p>
+        Added from the rows that match the filters. Coach pay uses a contract total only when the row states one.
+        Reported fees and estimates stay in separate totals.
+      </p>
+      <div className="total-grid">
+        <div className="total-item" data-testid="total-rows">
+          <p className="total-label">Rows</p>
+          <p className="total-value">{shown.length}</p>
+        </div>
+        {payCount > 0 ? (
+          <div className="total-item" data-testid="total-pay">
+            <p className="total-label">Coach pay</p>
+            <p className="total-value">{formatMoney(paySum)}</p>
+            <p className="total-note">{onRows(payCount, shown.length)} with a stated contract total.</p>
+          </div>
+        ) : null}
+        {reportedCount > 0 ? (
+          <div className="total-item" data-testid="total-reported">
+            <p className="total-label">Reported fees</p>
+            <p className="total-value">
+              {formatMoney(reportedSum)} <span className="chip chip-reported">Reported</span>
+            </p>
+            <p className="total-note">{onRows(reportedCount, shown.length)} with a published fee.</p>
+          </div>
+        ) : null}
+        {estimatedCount > 0 ? (
+          <div className="total-item" data-testid="total-estimated">
+            <p className="total-label">Estimated fees</p>
+            <p className="total-value">
+              {formatMoney(estimatedSum)} <span className="chip chip-estimate">Estimate</span>
+            </p>
+            <p className="total-note">{onRows(estimatedCount, shown.length)} using the 4% estimate.</p>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
